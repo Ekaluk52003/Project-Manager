@@ -1,0 +1,32 @@
+# Caddyfile for production.
+# Override DOMAIN via .env / compose env (e.g. DOMAIN=example.com).
+# For local prod testing, leave DOMAIN unset -> Caddy binds :80 on localhost.
+
+{$DOMAIN:http://localhost} {
+	encode zstd gzip
+
+	# Served directly by Caddy (fast path).
+	handle_path /static/* {
+		root * /srv/staticfiles
+		file_server
+	}
+
+	handle_path /media/* {
+		root * /srv/media
+		file_server
+	}
+
+	# Everything else goes to Django.
+	reverse_proxy django:8000 {
+		header_up X-Forwarded-Proto {scheme}
+		header_up X-Forwarded-For {remote_host}
+		header_up Host {host}
+	}
+
+	# Basic security headers.
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+}
